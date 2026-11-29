@@ -1,6 +1,6 @@
 {
     "name": "flareia/php-sdk",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "description": "Report exceptions from plain PHP applications to FlareIA.",
     "type": "library",
     "license": "MIT",
