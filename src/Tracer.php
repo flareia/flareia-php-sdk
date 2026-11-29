@@ -4,12 +4,13 @@ namespace FlareIA\Sdk;
 
 use FlareIA\Sdk\Spans\Span;
 use FlareIA\Sdk\Support\OpenTelemetryAttributeMapper;
+use FlareIA\Sdk\Support\TraceEnvelopeBatcher;
 
 /**
- * Buffers spans recorded during a request/process and flushes them as a
- * single OTel-shaped trace envelope, mirroring Spatie\FlareClient\Tracer
- * (simplified: no span stack / W3C propagation — recorders hand it
- * already-finished spans built from framework events).
+ * Buffers spans recorded during a request/process and flushes them as
+ * OTel-shaped trace envelopes, one after another, mirroring
+ * Spatie\FlareClient\Tracer (simplified: no span stack / W3C propagation —
+ * recorders hand it already-finished spans built from framework events).
  */
 class Tracer
 {
@@ -55,11 +56,27 @@ class Tracer
             return;
         }
 
-        $spans = $this->spans;
+        $exported = array_map($this->exportSpan(...), $this->spans);
         $this->spans = [];
         $this->traceId = null;
 
-        $this->api->sendTrace([
+        $batches = (new TraceEnvelopeBatcher)->split(
+            $exported,
+            fn (array $spans): array => $this->envelope($spans),
+        );
+
+        foreach ($batches as $batch) {
+            $this->api->sendTrace($batch);
+        }
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $spans
+     * @return array<string, mixed>
+     */
+    private function envelope(array $spans): array
+    {
+        return [
             'resourceSpans' => [[
                 'resource' => [
                     'attributes' => $this->attributeMapper->attributesToOpenTelemetry($this->resource->attributes),
@@ -72,10 +89,10 @@ class Tracer
                         'attributes' => [],
                         'droppedAttributesCount' => 0,
                     ],
-                    'spans' => array_map($this->exportSpan(...), $spans),
+                    'spans' => $spans,
                 ]],
             ]],
-        ]);
+        ];
     }
 
     /**

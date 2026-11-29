@@ -18,4 +18,6 @@ jobs:
           tools: composer:v2
 
       - run: composer validate
+      - run: composer install --no-interaction --prefer-dist --no-dev
       - run: find src -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php tests/TraceBatchTest.php
