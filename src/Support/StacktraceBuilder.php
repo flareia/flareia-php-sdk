@@ -67,6 +67,11 @@ class StacktraceBuilder
             && ! str_contains($file, '/vendor/')
             && ($this->applicationPath === '' || str_starts_with($file, $this->applicationPath));
 
+        // Internal PHP functions have no file. An empty string is rejected by ingest.
+        if ($file === '') {
+            $file = '[internal]';
+        }
+
         $frame = [
             'file' => $file,
             'line' => $line,
